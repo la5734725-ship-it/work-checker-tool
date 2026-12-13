@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>在宅ワーク案件チェック ＆ 手取り時給シミュレーター（無料ツール）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen py-8 px-4">
+  <div class="max-w-3xl mx-auto space-y-6">
+    <header class="space-y-2">
+      <div class="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+        無料・登録不要・ブラウザ完結
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+        在宅ワーク案件チェッカー ＆ 手取り時給シミュレーター
+      </h1>
+      <p class="text-sm text-slate-400">
+        募集文を貼るだけで「面談・通話の有無」「LINE勧誘・低単価リスク」を1秒チェック。さらにクラウドワークス・ココナラ・noteの手数料を引いたリアルな手取り時給を計算します。
+      </p>
+    </header>
+
+    <!-- 1. 案件リスクチェッカー -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+      <h2 class="font-bold text-base text-white">1. 募集文リスク＆面談チェッカー</h2>
+      <textarea id="jobText" rows="4" placeholder="ここにクラウドワークスやココナラの募集文を貼り付けてください..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3.5 text-sm text-white focus:border-indigo-500 outline-none"></textarea>
+      <div id="checkResult" class="rounded-xl p-4 bg-slate-950 border border-slate-800 text-sm text-slate-400">
+        募集文を入力すると、ここに自動判定結果が表示されます。
+      </div>
+    </section>
+
+    <!-- 2. 手取り＆実効時給シミュレーター -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+      <h2 class="font-bold text-base text-white">2. 手数料控除後の「本当の手取り＆時給」計算</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <label class="block">
+          <span class="text-xs text-slate-400">プラットフォーム</span>
+          <select id="platform" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+            <option value="20">クラウドワークス（手数料 20%）</option>
+            <option value="22">ココナラ（手数料 22%）</option>
+            <option value="15">note（決済+PF手数料 約15%）</option>
+            <option value="6">BOOTH（手数料 約5.6%+45円）</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-400">提示報酬・販売額（円）</span>
+          <input id="gross" type="number" value="3000" min="0" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+        </label>
+        <label class="block">
+          <span class="text-xs text-slate-400">想定作業時間（時間）</span>
+          <input id="hours" type="number" step="0.5" value="1.5" min="0.1" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+        </label>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-950 border border-slate-800 rounded-xl p-4">
+        <div>
+          <div class="text-xs text-slate-400">手数料引き後の手取り</div>
+          <div id="netPay" class="text-2xl font-bold text-emerald-400 mt-1">¥2,400</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">リアル実効時給</div>
+          <div id="hourlyPay" class="text-2xl font-bold text-indigo-400 mt-1">¥1,600 / h</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">コスパ判定</div>
+          <div id="grade" class="text-lg font-bold text-amber-300 mt-1.5">◎ 狙い目</div>
+        </div>
+      </div>
+
+      <button id="copyBtn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition">
+        判定結果をコピー（メモ・Xシェア用）
+      </button>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 pt-2">
+      入力されたテキストはブラウザ内でのみ処理され、外部サーバーへは一切送信されません。
+    </footer>
+  </div>
+
+  <script>
+    const jobEl = document.getElementById('jobText');
+    const resEl = document.getElementById('checkResult');
+    const pfEl = document.getElementById('platform');
+    const grossEl = document.getElementById('gross');
+    const hoursEl = document.getElementById('hours');
+
+    function runCheck() {
+      const raw = jobEl.value.trim();
+      if (!raw) {
+        resEl.className = 'rounded-xl p-4 bg-slate-950 border border-slate-800 text-sm text-slate-400';
+        resEl.textContent = '募集文を入力すると、ここに自動判定結果が表示されます。';
+        return;
+      }
+      const sanitized = raw.replace(/(面談|通話|電話|Zoom|MTG|打ち合わせ)(なし|不要|一切なし)/gi, '');
+      const alerts = [];
+      if (/面談|Zoom|通話|電話|MTG|打ち合わせ|顔出し/i.test(sanitized)) alerts.push('⚠ 面談・通話・顔出しの記載あり');
+      if (/公式LINE|LINE(追加|登録|誘導|で説明)/i.test(sanitized)) alerts.push('🚫 契約前LINE誘導（規約違反・勧誘リスク高）');
+      if (/誰でも簡単|スマホだけ|月収[2-9]\d万|副業セミナー|初期費用/i.test(sanitized)) alerts.push('🚫 甘い高収入釣り・勧誘の疑い');
+      if (/文字単価\s*0\.[0-4]|無償テスト|無料テスト/i.test(sanitized)) alerts.push('⚠ 低単価・無償テストの記載あり');
+
+      if (alerts.length > 0) {
+        resEl.className = 'rounded-xl p-4 bg-rose-950/40 border border-rose-500/40 text-sm text-rose-200 space-y-1';
+        resEl.innerHTML = '<div class="font-bold text-rose-300">見送り推奨（危険・NGシグナル検知）</div>' + alerts.map(a => '<div>' + a + '</div>').join('');
+      } else {
+        resEl.className = 'rounded-xl p-4 bg-emerald-950/30 border border-emerald-500/40 text-sm text-emerald-200';
+        resEl.innerHTML = '<div class="font-bold text-emerald-300">✅ 大きな危険シグナルは見つかりませんでした</div><div class="text-xs text-slate-300 mt-1">念のためクライアント評価（4.5以上）・プロジェクト完了率（70%以上）・本人確認済みも確認してください。</div>';
+      }
+    }
+
+    function runCalc() {
+      const fee = Number(pfEl.value) || 0;
+      const gross = Math.max(0, Number(grossEl.value) || 0);
+      const hrs = Math.max(0.1, Number(hoursEl.value) || 1);
+      const net = Math.max(0, Math.round(gross * ((100 - fee) / 100) - (fee === 6 ? 45 : 0)));
+      const hr = Math.round(net / hrs);
+      document.getElementById('netPay').textContent = '¥' + net.toLocaleString();
+      document.getElementById('hourlyPay').textContent = '¥' + hr.toLocaleString() + ' / h';
+      const g = hr >= 2500 ? '🔥 優良・高単価' : hr >= 1500 ? '◎ 狙い目' : hr >= 1000 ? '△ 実績作りなら可' : '✕ 低効率（見送り推奨）';
+      document.getElementById('grade').textContent = g;
+    }
+
+    jobEl.addEventListener('input', runCheck);
+    [pfEl, grossEl, hoursEl].forEach(el => el.addEventListener('input', runCalc));
+    document.getElementById('copyBtn').addEventListener('click', () => {
+      const txt = '手取り: ' + document.getElementById('netPay').textContent + ' / 実効時給: ' + document.getElementById('hourlyPay').textContent + ' (' + document.getElementById('grade').textContent + ')';
+      navigator.clipboard.writeText(txt);
+      document.getElementById('copyBtn').textContent = 'コピーしました！';
+      setTimeout(() => document.getElementById('copyBtn').textContent = '判定結果をコピー（メモ・Xシェア用）', 1500);
+    });
+    runCalc();
+  </script>
+</body>
+</html>
